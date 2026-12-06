@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gemma-web-research
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gemma-web-research
+  template:
+    metadata:
+      labels:
+        app: gemma-web-research
+    spec:
+      containers:
+        - name: research
+          image: yklee2002/gemma-web-research:fastapi-v2
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: OLLAMA_BASE_URL
+              value: http://host.docker.internal:11434
+            - name: CHAT_MODEL
+              value: gemma3:12b
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          volumeMounts:
+            - mountPath: /dev/shm
+              name: chromium-shm
+      volumes:
+        - name: chromium-shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gemma-web-research
+spec:
+  type: NodePort
+  selector:
+    app: gemma-web-research
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      nodePort: 30838

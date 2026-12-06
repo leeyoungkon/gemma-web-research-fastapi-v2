@@ -1,0 +1,43 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gemma 웹 리서치</title>
+<style>
+*{box-sizing:border-box}body{max-width:1100px;margin:3rem auto;padding:0 1rem;font:16px/1.65 system-ui;color:#173044;background:#f6f8fa}form,section{background:white;padding:1.2rem;border-radius:12px}form{display:flex;gap:.6rem}input{flex:1;min-width:0;padding:.7rem}button{padding:.6rem .9rem;cursor:pointer}main{display:grid;grid-template-columns:1fr 1fr;gap:1rem}section button{display:block;text-align:left;width:100%;margin:.4rem 0;background:#eef4fa;border:1px solid #aec4cf;border-radius:6px}section button[aria-pressed=true]{border:2px solid #23618c}img{max-width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:650px){main{grid-template-columns:1fr}}
+</style><h1>웹 리서치</h1>
+<form><input aria-label="조사 질문" placeholder="어떤 주제를 조사할까요?" maxlength="800" required><button>조사 시작</button></form>
+<p id="status" role="status"></p><main hidden><section><h2>조사 요약</h2><div id="claims"></div></section><section><h2>선택한 문장의 근거</h2><div id="source"></div></section></main>
+<details hidden><summary>실행 기록</summary><pre></pre></details>
+<style>[hidden]{display:none!important}</style>
+<script>
+const $ = selector => document.querySelector(selector);
+function append(parent,tag,text){
+  const el=document.createElement(tag); el.textContent=text;parent.append(el);return el;
+}
+function showEvidence(item, button){
+  document.querySelectorAll('#claims button').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+  const panel=$('#source');panel.replaceChildren();
+  append(panel,'strong',item.title);
+  append(panel,'p',item.text);
+  const link=append(panel,'a','원문 열기');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';
+  if(item.png_base64){
+    const img=append(panel,'img','');img.src='data:image/png;base64,'+item.png_base64;img.alt='원문 근거 문단 캡처';
+  }else{append(panel,'p','이 문단의 캡처를 가져오지 못했습니다.');}
+}
+$('form').onsubmit=async event=>{
+  event.preventDefault();const button=$('form button');button.disabled=true;
+  $('main').hidden=true;$('details').hidden=true;$('#claims').replaceChildren();$('#source').replaceChildren();
+  $('#status').textContent='자료를 검색하고 근거를 검증하고 있습니다.';
+  try{
+    const res=await fetch('/api/research',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:$('input').value.trim()})});
+    const data=await res.json();
+    if(!res.ok)throw new Error(typeof data.detail==='string'?data.detail:'질문을 확인하세요.');
+    $('#status').textContent=data.gap?'추가 확인이 필요한 내용 · '+data.gap:'조사를 완료했습니다.';
+    for(const claim of data.claims){
+      const b=append($('#claims'),'button','['+claim.ref+'] '+claim.claim);
+      b.onclick=()=>showEvidence(data.evidence[claim.ref],b);
+    }
+    if(data.claims.length){$('main').hidden=false;$('#claims button').click();}
+    $('pre').textContent=data.log.join('\n');$('details').hidden=false;
+  }catch(error){$('#status').textContent=error.message;}
+  finally{button.disabled=false;}
+};
+</script></html>
