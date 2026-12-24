@@ -15,7 +15,7 @@ spec:
       containers:
         - name: research
           image: yklee2002/gemma-web-research:fastapi-v2
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 8000
@@ -23,7 +23,7 @@ spec:
             - name: OLLAMA_BASE_URL
               value: http://host.docker.internal:11434
             - name: CHAT_MODEL
-              value: gemma3:12b
+              value: gemma4:26b
           readinessProbe:
             httpGet:
               path: /health
